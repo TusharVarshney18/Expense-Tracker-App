@@ -25,6 +25,8 @@ interface AuthContextValue {
   initializing: boolean;
   /** True while the signed-in user's profile (including Terms) is loading. */
   profileLoading: boolean;
+  /** Set when the signed-in user's profile could not be loaded; retry with refreshProfile. */
+  profileError: string | null;
   /** True while an OAuth deep-link callback is being exchanged for a session. */
   authCallbackLoading: boolean;
   session: Session | null;
@@ -51,6 +53,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [initializing, setInitializing] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [authCallbackLoading, setAuthCallbackLoading] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -63,6 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Ignore a slow response for a previous account/session.
     const requestId = ++profileRequestId.current;
     setProfileLoading(true);
+    setProfileError(null);
     try {
       const [profileResult, upiResult] = await Promise.all([
         supabase
@@ -73,18 +77,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         supabase.rpc('get_my_upi_id')
       ]);
       if (requestId !== profileRequestId.current) return;
-      if (!profileResult.error && profileResult.data) {
-        const { data: authData } = await supabase.auth.getUser();
-        if (requestId !== profileRequestId.current) return;
-        setProfile({
-          ...(profileResult.data as Omit<Profile, 'email' | 'upi_id' | 'push_token'>),
-          email: authData.user?.id === userId ? authData.user.email ?? '' : '',
-          upi_id: upiResult.error ? null : upiResult.data,
-          push_token: null
-        });
-      } else if (!profileResult.error) {
+      if (profileResult.error) {
         setProfile(null);
+        setProfileError(profileResult.error.message || 'Could not load your profile.');
+        return;
       }
+      if (!profileResult.data) {
+        setProfile(null);
+        return;
+      }
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (requestId !== profileRequestId.current) return;
+      if (authError) {
+        setProfile(null);
+        setProfileError(authError.message || 'Could not load your account.');
+        return;
+      }
+      setProfile({
+        ...(profileResult.data as Omit<Profile, 'email' | 'upi_id' | 'push_token'>),
+        email: authData.user?.id === userId ? authData.user.email ?? '' : '',
+        upi_id: upiResult.error ? null : upiResult.data,
+        push_token: null
+      });
     } finally {
       if (requestId === profileRequestId.current) setProfileLoading(false);
     }
@@ -147,6 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         profileRequestId.current += 1;
         setProfile(null);
+        setProfileError(null);
         setProfileLoading(false);
         void wipeLocalUserData();
         void clearAllLocalBudgets();
@@ -201,6 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await wipeLocalUserData();
     if (currentUserId) await clearLocalBudget(currentUserId);
     setProfile(null);
+    setProfileError(null);
     setProfileLoading(false);
   }, [currentUserId]);
 
@@ -218,6 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await deleteAccountService(currentUserId);
     profileRequestId.current += 1;
     setProfile(null);
+    setProfileError(null);
     setProfileLoading(false);
     setSession(null);
   }, [currentUserId]);
@@ -236,6 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       initializing,
       profileLoading,
+      profileError,
       authCallbackLoading,
       session,
       user: session?.user ?? null,
@@ -256,6 +274,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       initializing,
       profileLoading,
+      profileError,
       authCallbackLoading,
       session,
       profile,

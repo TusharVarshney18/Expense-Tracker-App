@@ -23,13 +23,9 @@ export function Fab({ onPress, label = 'Add expense', icon = 'add', style }: Fab
         onPress();
       }}
       accessibilityLabel={label}
-      style={[
-        {
-          width: 58,
-          height: 58,
-          borderRadius: 29,
-          overflow: 'hidden'
-        },
+      style={{ width: 58, height: 58, borderRadius: 29, overflow: 'hidden' }}
+      containerStyle={[
+        { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.primary },
         shadows.glow,
         style
       ]}

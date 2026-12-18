@@ -13,7 +13,8 @@ import {
   PressableScale,
   Screen,
   SkeletonList,
-  Text
+  Text,
+  TipList
 } from '@/components/ui';
 import { useAuth } from '@/context/AuthProvider';
 import { useConversations } from '@/hooks/useConversations';
@@ -207,10 +208,13 @@ export default function ChatListScreen() {
         <Input
           value={firstMessage}
           onChangeText={setFirstMessage}
-          placeholder="Write the first message to send a request"
+          placeholder="Write your first message…"
           multiline
-          containerStyle={{ marginTop: spacing.sm }}
+          containerStyle={{ marginTop: spacing.sm, marginBottom: 0 }}
         />
+        <Text variant="caption" color={colors.textMuted} style={{ marginTop: spacing.xs }}>
+          Search for someone, write a message above, then tap their name to send a chat request.
+        </Text>
       </View>
 
       {searchError ? (
@@ -398,11 +402,33 @@ export default function ChatListScreen() {
           loading ? (
             <SkeletonList rows={4} />
           ) : (
-            <EmptyState
-              icon="chatbubbles-outline"
-              title="No conversations yet"
-              message="Search for someone above to start a private chat. Only the two of you can read it."
-            />
+            <View>
+              <EmptyState
+                icon="chatbubbles-outline"
+                title="No conversations yet"
+                message="Search for someone above, write a first message, and tap their name to send a chat request."
+              />
+              <TipList
+                title="HOW CHAT WORKS"
+                items={[
+                  {
+                    icon: 'search-outline',
+                    title: 'Find someone',
+                    subtitle: 'Search by their name or email address.'
+                  },
+                  {
+                    icon: 'paper-plane-outline',
+                    title: 'Send a request',
+                    subtitle: 'Write a first message, then tap the person in the results.'
+                  },
+                  {
+                    icon: 'lock-closed-outline',
+                    title: 'Private once accepted',
+                    subtitle: 'Only the two of you can read the conversation. Report or block anyone from the chat menu.'
+                  }
+                ]}
+              />
+            </View>
           )
         }
         ListFooterComponent={

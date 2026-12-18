@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 
+import { AppGuide } from '@/components/AppGuide';
 import { BrandMark } from '@/components/BrandMark';
 import {
   Avatar,
@@ -36,7 +37,7 @@ import {
   setBiometricEnabled
 } from '@/lib/biometrics';
 import { hapticError, hapticSuccess } from '@/lib/haptics';
-import { rupeesToPaise } from '@/lib/money';
+import { parseRupeesToPaise } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { useTheme, type ThemeMode } from '@/theme';
 
@@ -116,6 +117,7 @@ export default function SettingsScreen() {
   const [budgetInput, setBudgetInput] = useState('');
   const [budgetError, setBudgetError] = useState<string | null>(null);
   const [budgetSaved, setBudgetSaved] = useState(false);
+  const [guideVisible, setGuideVisible] = useState(false);
   const budgetTouched = useRef(false);
 
   useFocusEffect(
@@ -159,15 +161,15 @@ export default function SettingsScreen() {
   }, [displayName, refreshProfile, upiId, userId]);
 
   const saveBudget = useCallback(async () => {
-    const numeric = Number.parseFloat(budgetInput);
-    if (!Number.isFinite(numeric) || numeric <= 0) {
-      setBudgetError('Enter a monthly budget greater than zero.');
+    const paise = parseRupeesToPaise(budgetInput);
+    if (paise === null) {
+      setBudgetError('Enter a monthly budget greater than zero with up to 2 decimal places.');
       hapticError();
       return;
     }
     budgetTouched.current = true;
     setBudgetError(null);
-    await updateBudget(rupeesToPaise(numeric));
+    await updateBudget(paise);
     setBudgetSaved(true);
     hapticSuccess();
     setTimeout(() => setBudgetSaved(false), 1600);
@@ -475,6 +477,21 @@ export default function SettingsScreen() {
           </Card>
 
           <Text variant="label" color={colors.textMuted} style={{ marginTop: spacing.xl, marginBottom: spacing.sm }}>
+            Help
+          </Text>
+          <Card padded={false}>
+            <View style={{ paddingHorizontal: spacing.lg }}>
+              <ListRow
+                title="How to use Expense Counter"
+                subtitle="A quick tour of tracking, groups and chat"
+                icon="help-circle-outline"
+                onPress={() => setGuideVisible(true)}
+                accessibilityLabel="Open the quick guide"
+              />
+            </View>
+          </Card>
+
+          <Text variant="label" color={colors.textMuted} style={{ marginTop: spacing.xl, marginBottom: spacing.sm }}>
             About
           </Text>
           <Card padded={false}>
@@ -572,6 +589,7 @@ export default function SettingsScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <AppGuide visible={guideVisible} onClose={() => setGuideVisible(false)} />
     </Screen>
   );
 }

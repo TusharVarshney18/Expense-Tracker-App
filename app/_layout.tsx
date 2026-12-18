@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from '@/context/AuthProvider';
 import { BrandMark } from '@/components/BrandMark';
 import { LockScreen } from '@/components/LockScreen';
+import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { configureAndroidChannel } from '@/lib/notifications';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -19,13 +20,16 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 });
 
 function useProtectedRoute() {
-  const { session, initializing, profileLoading, authCallbackLoading, termsAccepted } = useAuth();
+  const { session, initializing, profileLoading, profileError, authCallbackLoading, termsAccepted } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
     // Wait until the session and its profile (including Terms) are known.
     if (initializing || authCallbackLoading || (session && profileLoading)) return;
+    // A failed profile load must not redirect to the Terms gate; the error
+    // screen lets the user retry instead.
+    if (session && profileError) return;
 
     const inAuthGroup = segments[0] === '(auth)';
     const inLegalGroup = segments[0] === 'legal';
@@ -40,11 +44,11 @@ function useProtectedRoute() {
     } else if (inAuthGroup || onAcceptTerms) {
       router.replace('/(tabs)');
     }
-  }, [session, initializing, profileLoading, authCallbackLoading, termsAccepted, segments, router]);
+  }, [session, initializing, profileLoading, profileError, authCallbackLoading, termsAccepted, segments, router]);
 }
 
 function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
-  const { initializing, profileLoading, authCallbackLoading, locked, session } = useAuth();
+  const { initializing, profileLoading, profileError, authCallbackLoading, locked, session, refreshProfile } = useAuth();
   const { colors, fonts, typography } = useTheme();
   useProtectedRoute();
 
@@ -71,6 +75,21 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
 
   if (locked) {
     return <LockScreen />;
+  }
+
+  if (session && profileError && !profileLoading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, padding: 24, gap: 16 }}>
+        <BrandMark size={64} />
+        <Text variant="subtitle" color={colors.text}>
+          Could not load your account
+        </Text>
+        <Text variant="body" color={colors.textSecondary} style={{ textAlign: 'center' }}>
+          {profileError}
+        </Text>
+        <Button label="Try again" onPress={() => void refreshProfile()} />
+      </View>
+    );
   }
 
   return (

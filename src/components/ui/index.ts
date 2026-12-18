@@ -20,3 +20,4 @@ export { SectionHeader } from './SectionHeader';
 export { SegmentedControl, type SegmentOption } from './SegmentedControl';
 export { Skeleton, SkeletonList } from './Skeleton';
 export { Text } from './Text';
+export { TipList, type TipItem } from './TipList';

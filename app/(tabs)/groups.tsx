@@ -16,7 +16,8 @@ import {
   PressableScale,
   Screen,
   SkeletonList,
-  Text
+  Text,
+  TipList
 } from '@/components/ui';
 import { useAuth } from '@/context/AuthProvider';
 import { hapticError, hapticSuccess } from '@/lib/haptics';
@@ -213,13 +214,35 @@ export default function GroupsScreen() {
         {loading && groups.length === 0 ? (
           <SkeletonList rows={3} />
         ) : groups.length === 0 ? (
-          <EmptyState
-            icon="people-outline"
-            title="No shared groups yet"
-            message="Create a group for your flat, a trip, or a dinner — then invite people with a code."
-            actionLabel="Create your first group"
-            onAction={openCreate}
-          />
+          <View>
+            <EmptyState
+              icon="people-outline"
+              title="No shared groups yet"
+              message="Create a group for your flat, a trip, or a dinner — then share the invite code so others can join."
+              actionLabel="Create your first group"
+              onAction={openCreate}
+            />
+            <TipList
+              title="HOW GROUPS WORK"
+              items={[
+                {
+                  icon: 'add-circle-outline',
+                  title: 'Create or join',
+                  subtitle: 'Start a group with New group, or tap Join and enter a code someone shared with you.'
+                },
+                {
+                  icon: 'receipt-outline',
+                  title: 'Add shared expenses',
+                  subtitle: 'Open the group, add what was spent, pick who paid and how to split it.'
+                },
+                {
+                  icon: 'cash-outline',
+                  title: 'Settle up',
+                  subtitle: 'Balances update automatically. Record a payment when someone pays you back.'
+                }
+              ]}
+            />
+          </View>
         ) : (
           groups.map((group, groupIndex) => {
             const details = detailsById[group.id];
@@ -328,7 +351,7 @@ export default function GroupsScreen() {
           if (!creating) setCreateVisible(false);
         }}
         title="Create a group"
-        subtitle="Give it a name your people will recognise."
+        subtitle="Name it, then share the invite code you get with your people."
         footer={
           <Button
             label={creating ? 'Creating…' : 'Create group'}

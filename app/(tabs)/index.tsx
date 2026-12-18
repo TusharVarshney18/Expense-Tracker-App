@@ -36,7 +36,8 @@ import {
   SegmentedControl,
   Skeleton,
   SkeletonList,
-  Text
+  Text,
+  TipList
 } from '@/components/ui';
 import { useAuth } from '@/context/AuthProvider';
 import { useBudget } from '@/hooks/useBudget';
@@ -45,7 +46,7 @@ import { categoryColor, categoryMeta } from '@/lib/categories';
 import { EXPENSE_CATEGORIES } from '@/lib/constants';
 import { formatDate } from '@/lib/format';
 import { hapticError, hapticSuccess } from '@/lib/haptics';
-import { rupeesToPaise } from '@/lib/money';
+import { parseRupeesToPaise, rupeesToPaise } from '@/lib/money';
 import { useTheme } from '@/theme';
 import type { Expense } from '@/types';
 
@@ -196,7 +197,7 @@ export default function HomeScreen() {
   const openEdit = useCallback((expense: Expense) => {
     setEditError(null);
     setExpenseToEdit(expense);
-    setEditAmount(Number(expense.amount).toFixed(2));
+    setEditAmount((rupeesToPaise(Number(expense.amount)) / 100).toFixed(2));
     setEditCategory(expense.category);
     setEditNote(expense.note ?? '');
   }, []);
@@ -224,9 +225,9 @@ export default function HomeScreen() {
 
   const handleEditSave = useCallback(async () => {
     if (!expenseToEdit || savingEdit) return;
-    const numeric = Number.parseFloat(editAmount.trim());
-    if (!Number.isFinite(numeric) || numeric <= 0) {
-      setEditError('Enter an amount greater than zero.');
+    const paise = parseRupeesToPaise(editAmount);
+    if (paise === null) {
+      setEditError('Enter an amount greater than zero with up to 2 decimal places.');
       hapticError();
       return;
     }
@@ -234,7 +235,7 @@ export default function HomeScreen() {
     setEditError(null);
     try {
       await updateExpense(expenseToEdit.id, {
-        amount: numeric,
+        amount: paise / 100,
         category: editCategory,
         note: editNote.trim() || null
       });
@@ -459,11 +460,15 @@ export default function HomeScreen() {
 
       {error && expenses.length > 0 ? (
         <View style={{ marginTop: spacing.lg }}>
-          <ErrorBanner message={error} title="Showing offline data" onRetry={() => void reload()} />
+          <ErrorBanner
+            message={`Read-only until you reconnect. ${error}`}
+            title="Offline — showing saved data"
+            onRetry={() => void reload()}
+          />
         </View>
       ) : null}
 
-      <SectionHeader title="Recent" subtitle="Swipe a row to edit or delete" />
+      <SectionHeader title="Recent" subtitle="Tap to edit · swipe for actions" />
     </View>
   );
 
@@ -519,13 +524,35 @@ export default function HomeScreen() {
           ) : error ? (
             <ErrorBanner message={error} title="Could not load expenses" onRetry={() => void reload()} />
           ) : (
-            <EmptyState
-              icon="wallet-outline"
-              title="Your ledger is empty"
-              message="Add your first expense and watch your monthly picture build itself."
-              actionLabel="Add an expense"
-              onAction={() => router.push('/expense/new')}
-            />
+            <View>
+              <EmptyState
+                icon="wallet-outline"
+                title="Start your ledger"
+                message="Add your first expense with the + button and watch your monthly picture build itself."
+                actionLabel="Add an expense"
+                onAction={() => router.push('/expense/new')}
+              />
+              <TipList
+                title="HOW IT WORKS"
+                items={[
+                  {
+                    icon: 'add-circle-outline',
+                    title: 'Add an expense',
+                    subtitle: 'Tap + on Home, type the amount, choose a category and save.'
+                  },
+                  {
+                    icon: 'flag-outline',
+                    title: 'Set a monthly budget',
+                    subtitle: 'Enter it in Settings to see your progress ring and what is left.'
+                  },
+                  {
+                    icon: 'people-outline',
+                    title: 'Split with friends',
+                    subtitle: 'Open Groups to create a group or join one with an invite code.'
+                  }
+                ]}
+              />
+            </View>
           )
         }
       />
@@ -600,6 +627,7 @@ export default function HomeScreen() {
           onChangeText={setEditAmount}
           keyboardType="decimal-pad"
           placeholder="0.00"
+          maxLength={12}
         />
         <Text variant="label" color={colors.textMuted} style={{ marginBottom: spacing.sm }}>
           Category

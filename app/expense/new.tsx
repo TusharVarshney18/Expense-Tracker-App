@@ -30,6 +30,7 @@ import { categoryColor, categoryMeta } from '@/lib/categories';
 import { EXPENSE_CATEGORIES } from '@/lib/constants';
 import { formatDate } from '@/lib/format';
 import { hapticError, hapticSuccess, hapticTap } from '@/lib/haptics';
+import { parseRupeesToPaise } from '@/lib/money';
 import { useTheme } from '@/theme';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'] as const;
@@ -40,13 +41,18 @@ function localDateString(date = new Date()): string {
 }
 
 function getSaveErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error !== null && 'message' in error) {
-    const message = typeof error.message === 'string' ? error.message : null;
+  let message = 'Could not save expense. Try again.';
+  if (error instanceof Error) {
+    message = error.message;
+  } else if (typeof error === 'object' && error !== null && 'message' in error) {
+    const detail = typeof error.message === 'string' ? error.message : null;
     const code = 'code' in error && typeof error.code === 'string' ? error.code : null;
-    return [code, message].filter(Boolean).join(': ') || 'Could not save expense. Try again.';
+    message = [code, detail].filter(Boolean).join(': ') || message;
   }
-  return 'Could not save expense. Try again.';
+  if (/network request failed|failed to fetch|networkerror|load failed/i.test(message)) {
+    return "You're offline. Connect to the internet to save this expense.";
+  }
+  return message;
 }
 
 function Key({
@@ -97,6 +103,7 @@ export default function NewExpenseScreen() {
   const [category, setCategory] = useState('general');
   const [note, setNote] = useState('');
   const [receiptUri, setReceiptUri] = useState<string | null>(null);
+  const [receiptMimeType, setReceiptMimeType] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [spentAt, setSpentAt] = useState(localDateString());
@@ -147,37 +154,39 @@ export default function NewExpenseScreen() {
     const result =
       source === 'camera'
         ? await ImagePicker.launchCameraAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            mediaTypes: ['images'],
             quality: 0.6,
             allowsEditing: true
           })
         : await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            mediaTypes: ['images'],
             quality: 0.6,
             allowsEditing: true
           });
 
     if (!result.canceled && result.assets[0]) {
       setReceiptUri(result.assets[0].uri);
+      setReceiptMimeType(result.assets[0].mimeType ?? null);
       hapticTap();
     }
   };
 
   const save = async () => {
-    const numeric = Number.parseFloat(amount.trim());
+    const paise = parseRupeesToPaise(amount);
     setSaveError(null);
-    if (!Number.isFinite(numeric) || numeric <= 0) {
-      setSaveError('Enter an amount greater than zero.');
+    if (paise === null) {
+      setSaveError('Enter an amount greater than zero with up to 2 decimal places.');
       hapticError();
       return;
     }
     setSaving(true);
     try {
       await addExpense({
-        amount: numeric,
+        amount: paise / 100,
         category,
         note: note.trim() || null,
         receiptUri,
+        receiptMimeType,
         spentAt
       });
       hapticSuccess();
@@ -191,17 +200,23 @@ export default function NewExpenseScreen() {
   };
 
   const applyDate = (value: string) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const trimmed = value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
       setDateError('Use YYYY-MM-DD.');
       return;
     }
-    const parsed = new Date(`${value}T00:00:00`);
-    if (Number.isNaN(parsed.getTime())) {
+    const parsed = new Date(`${trimmed}T00:00:00`);
+    // Date rolls invalid days over (e.g. Feb 31 -> Mar 3), so require an exact round-trip.
+    if (Number.isNaN(parsed.getTime()) || localDateString(parsed) !== trimmed) {
       setDateError('That date is not valid.');
       return;
     }
-    setSpentAt(value);
-    setDateInput(value);
+    if (trimmed > localDateString()) {
+      setDateError('Pick today or an earlier date.');
+      return;
+    }
+    setSpentAt(trimmed);
+    setDateInput(trimmed);
     setDateError(null);
     setDateVisible(false);
     hapticTap();
@@ -352,7 +367,15 @@ export default function NewExpenseScreen() {
                   Stored privately with this expense.
                 </Text>
               </View>
-              <IconButton icon="trash-outline" label="Remove receipt" variant="danger" onPress={() => setReceiptUri(null)} />
+              <IconButton
+                icon="trash-outline"
+                label="Remove receipt"
+                variant="danger"
+                onPress={() => {
+                  setReceiptUri(null);
+                  setReceiptMimeType(null);
+                }}
+              />
             </View>
           ) : (
             <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg }}>

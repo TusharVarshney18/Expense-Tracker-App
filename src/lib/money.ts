@@ -96,16 +96,4 @@ export function formatPaiseCompact(amountPaise: number): string {
   return `${sign}₹${Math.round(rupees)}`;
 }
 
-export function splitPaiseEqually(amountPaise: number, userIds: string[]) {
-  if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0 || userIds.length === 0) {
-    throw new Error('A positive whole-paise amount and at least one member are required.');
-  }
 
-  const baseShare = Math.floor(amountPaise / userIds.length);
-  let remainder = amountPaise % userIds.length;
-  return userIds.map((userId) => {
-    const share = baseShare + (remainder > 0 ? 1 : 0);
-    if (remainder > 0) remainder -= 1;
-    return { user_id: userId, share_paise: share };
-  });
-}
