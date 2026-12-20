@@ -26,7 +26,7 @@ button, input { font: inherit; }
 .shell { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
 .site-header { height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 700; letter-spacing: -.025em; }
-.brand-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; color: var(--bg); background: var(--mint); font-size: 17px; font-weight: 900; }
+.brand-mark { width: 34px; height: 34px; flex: 0 0 34px; display: block; }
 .header-note { color: var(--muted); font-size: 13px; }
 .hero { min-height: 600px; display: grid; grid-template-columns: 1.04fr .96fr; align-items: center; gap: 48px; padding-block: 76px 92px; position: relative; }
 .hero::before { content: ""; position: absolute; z-index: -1; width: 600px; height: 460px; right: 0; top: 76px; background: radial-gradient(ellipse, rgba(61,220,151,.11), transparent 70%); filter: blur(18px); pointer-events: none; }
